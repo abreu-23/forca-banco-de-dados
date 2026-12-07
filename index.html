@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Jogo da forca com termos de Banco de Dados: tipos de dados, constraints, chaves e conceitos de SQL.">
+<title>Jogo da Forca — Banco de Dados</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f4f3ee;
+    color: #1f1f1d;
+    margin: 0;
+    padding: 24px 16px 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    text-align: center;
+  }
+  p.subtitle {
+    color: #6b6a63;
+    font-size: 14px;
+    margin: 0 0 24px;
+    text-align: center;
+  }
+  .wrap {
+    display: flex;
+    gap: 32px;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    max-width: 760px;
+  }
+  .stage-card {
+    background: #fff;
+    border: 1px solid #ddd9cd;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 240px;
+  }
+  #chances {
+    font-size: 13px;
+    color: #6b6a63;
+    margin-top: 8px;
+  }
+  .panel {
+    min-width: 260px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #hint {
+    font-size: 14px;
+    color: #6b6a63;
+    text-align: center;
+    margin: 0 0 8px;
+    max-width: 320px;
+  }
+  #hint div { margin-bottom: 4px; }
+  button {
+    font-family: inherit;
+  }
+  button#more-hint {
+    background: #fff;
+    border: 1px dashed #ccc7b8;
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #6b6a63;
+    margin-bottom: 16px;
+  }
+  button#more-hint:hover:not(:disabled) { background: #eeece2; }
+  button#more-hint:disabled { opacity: 0.4; cursor: default; }
+  #word-display {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 8px;
+    margin-bottom: 20px;
+    text-align: center;
+    word-break: break-word;
+  }
+  .space-gap { display: inline-block; width: 20px; }
+  #keyboard {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    max-width: 340px;
+  }
+  .key {
+    background: #fff;
+    border: 1px solid #ccc7b8;
+    border-radius: 6px;
+    padding: 8px 0;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #1f1f1d;
+  }
+  .key:hover:not(:disabled) { background: #eeece2; }
+  .key:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+  .key.correct { background: #c0dd97; border-color: #639922; color: #173404; opacity: 1; }
+  .key.wrong { background: #f0999b; border-color: #a32d2d; color: #501313; opacity: 1; }
+  .keyboard-tip {
+    font-size: 12px;
+    color: #8a897f;
+    margin-top: 10px;
+  }
+  .status-bar {
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .action {
+    background: #fff;
+    border: 1px solid #ccc7b8;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #1f1f1d;
+  }
+  .action:hover:not(:disabled) { background: #eeece2; }
+  .action:disabled { opacity: 0.4; cursor: default; }
+  .end-banner {
+    display: none;
+    margin-top: 16px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .end-banner.win { background: #eaf3de; border: 1px solid #97c459; color: #27500a; }
+  .end-banner.lose { background: #fcebeb; border: 1px solid #f09595; color: #501313; }
+  .end-banner.reveal { background: #faeeda; border: 1px solid #ef9f27; color: #412402; }
+  footer {
+    margin-top: auto;
+    padding-top: 40px;
+    font-size: 12px;
+    color: #8a897f;
+    text-align: center;
+  }
+  footer a { color: #6b6a63; }
+  @media (max-width: 480px) {
+    #word-display { font-size: 22px; letter-spacing: 5px; }
+    .keyboard-tip { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Jogo da Forca — Banco de Dados</h1>
+<p class="subtitle">Você pode errar até 6 vezes</p>
+
+<div class="wrap">
+  <div class="stage-card">
+    <svg id="hangman-svg" width="180" height="200" viewBox="0 0 180 200" role="img" aria-label="Desenho da forca">
+      <line x1="10" y1="190" x2="120" y2="190" stroke="#1f1f1d" stroke-width="4" stroke-linecap="round"/>
+      <line x1="40" y1="190" x2="40" y2="15" stroke="#1f1f1d" stroke-width="4" stroke-linecap="round"/>
+      <line x1="40" y1="15" x2="120" y2="15" stroke="#1f1f1d" stroke-width="4" stroke-linecap="round"/>
+      <line x1="120" y1="15" x2="120" y2="35" stroke="#1f1f1d" stroke-width="4" stroke-linecap="round"/>
+      <circle id="part-head" cx="120" cy="50" r="15" stroke="#1f1f1d" stroke-width="3" fill="none" style="display:none;"/>
+      <line id="part-body" x1="120" y1="65" x2="120" y2="115" stroke="#1f1f1d" stroke-width="3" stroke-linecap="round" style="display:none;"/>
+      <line id="part-arm-left" x1="120" y1="80" x2="100" y2="105" stroke="#1f1f1d" stroke-width="3" stroke-linecap="round" style="display:none;"/>
+      <line id="part-arm-right" x1="120" y1="80" x2="140" y2="105" stroke="#1f1f1d" stroke-width="3" stroke-linecap="round" style="display:none;"/>
+      <line id="part-leg-left" x1="120" y1="115" x2="102" y2="150" stroke="#1f1f1d" stroke-width="3" stroke-linecap="round" style="display:none;"/>
+      <line id="part-leg-right" x1="120" y1="115" x2="138" y2="150" stroke="#1f1f1d" stroke-width="3" stroke-linecap="round" style="display:none;"/>
+    </svg>
+    <div id="chances" aria-live="polite">6 chances restantes</div>
+  </div>
+
+  <div class="panel">
+    <div id="hint">Dica: carregando...</div>
+    <button id="more-hint">+ Mais uma dica</button>
+    <div id="word-display" aria-live="polite"></div>
+    <div id="keyboard"></div>
+    <div class="keyboard-tip">Dica: você também pode usar o teclado do computador</div>
+    <div class="status-bar">
+      <button class="action" id="reset">Nova palavra</button>
+      <button class="action" id="reveal">Mostrar palavra</button>
+    </div>
+    <div class="end-banner" id="banner" role="status"></div>
+  </div>
+</div>
+
+<footer>
+  Feito por <a href="https://github.com/abreu-23" target="_blank" rel="noopener">Luccas Abreu</a> · Análise e Desenvolvimento de Sistemas — UNICID
+</footer>
+
+<script>
+(function(){
+  // ---------- Banco de palavras ----------
+  const BANK = [
+    { word: "VARCHAR", hints: [
+      "Tipo de dado para texto de tamanho variável",
+      "Muito usado para armazenar nomes, e-mails e textos curtos",
+      "Exige que você defina um tamanho máximo de caracteres"
+    ]},
+    { word: "INTEGER", hints: [
+      "Tipo de dado para números inteiros",
+      "Não aceita casas decimais",
+      "Usado para IDs, idades e quantidades"
+    ]},
+    { word: "BOOLEAN", hints: [
+      "Tipo de dado que armazena verdadeiro ou falso",
+      "Geralmente representado internamente como 0 ou 1",
+      "Usado para respostas do tipo sim ou não"
+    ]},
+    { word: "FLOAT", hints: [
+      "Tipo de dado para números com casas decimais",
+      "Usado para valores como preço ou média",
+      "Pode perder precisão em cálculos muito exatos"
+    ]},
+    { word: "DATETIME", hints: [
+      "Tipo de dado que armazena data e hora",
+      "Útil para registrar quando um evento aconteceu",
+      "Combina data e horário em um único campo"
+    ]},
+    { word: "CHAVE PRIMÁRIA", hints: [
+      "Identifica de forma única cada registro de uma tabela",
+      "Não pode se repetir nem ficar vazia",
+      "Geralmente é a base para os relacionamentos entre tabelas"
+    ]},
+    { word: "CHAVE ESTRANGEIRA", hints: [
+      "Campo que referencia a chave primária de outra tabela",
+      "Cria a ligação entre duas tabelas",
+      "Fundamental para manter a integridade referencial"
+    ]},
+    { word: "NOT NULL", hints: [
+      "Constraint que impede um campo de ficar vazio",
+      "Obriga o preenchimento do valor no campo",
+      "Muito usada em campos essenciais como nome ou e-mail"
+    ]},
+    { word: "UNIQUE", hints: [
+      "Constraint que garante que não há valores repetidos na coluna",
+      "Impede duplicidade de dados como CPF ou e-mail",
+      "Pode ser aplicada a uma ou mais colunas ao mesmo tempo"
+    ]},
+    { word: "DEFAULT", hints: [
+      "Constraint que define um valor padrão para o campo",
+      "É usado quando nenhum valor é informado na inserção",
+      "Ajuda a evitar campos vazios sem tornar o preenchimento obrigatório"
+    ]},
+    { word: "CHECK", hints: [
+      "Constraint que valida uma condição antes de inserir o dado",
+      "Garante que os dados sigam uma regra específica",
+      "Exemplo clássico: idade maior que zero"
+    ]},
+    { word: "INDEX", hints: [
+      "Estrutura que acelera a busca de registros em uma tabela",
+      "Funciona de forma parecida com o índice de um livro",
+      "Deixa as consultas mais rápidas, mas ocupa espaço extra"
+    ]},
+    { word: "AUTO INCREMENT", hints: [
+      "Faz um campo numérico aumentar automaticamente a cada inserção",
+      "Muito usado em chaves primárias",
+      "Evita que o usuário precise informar o próximo número manualmente"
+    ]},
+    { word: "TABELA", hints: [
+      "Estrutura que organiza dados em linhas e colunas",
+      "Cada uma costuma representar uma entidade do sistema",
+      "É o elemento básico de armazenamento em um banco relacional"
+    ]},
+    { word: "CONSULTA", hints: [
+      "Operação usada para buscar dados no banco",
+      "Pode filtrar, ordenar e combinar informações",
+      "Em SQL, geralmente começa com o comando SELECT"
+    ]},
+    { word: "COLUNA", hints: [
+      "Representa um atributo ou campo de uma tabela",
+      "Cada uma tem um tipo de dado definido",
+      "Também é chamada de campo em alguns contextos"
+    ]},
+    { word: "LINHA", hints: [
+      "Representa um registro individual de uma tabela",
+      "Também é chamada de tupla ou registro",
+      "Contém valores para todas as colunas da tabela"
+    ]},
+    { word: "SCHEMA", hints: [
+      "Estrutura que organiza tabelas e relacionamentos de um banco",
+      "Funciona como um projeto ou planta do banco de dados",
+      "Pode conter várias tabelas relacionadas entre si"
+    ]},
+    { word: "TRIGGER", hints: [
+      "Ação automática disparada por um evento no banco",
+      "Executa automaticamente após um INSERT, UPDATE ou DELETE",
+      "Útil para manter regras de negócio automáticas"
+    ]},
+    { word: "BACKUP", hints: [
+      "Cópia de segurança dos dados do banco",
+      "Protege contra perda de dados por falhas ou erros",
+      "Deve ser feito de forma periódica"
+    ]},
+    { word: "JOIN", hints: [
+      "Combina dados de duas ou mais tabelas em uma consulta",
+      "Usa chaves relacionadas para unir as informações",
+      "Existem tipos como INNER, LEFT e RIGHT"
+    ]},
+    { word: "QUERY", hints: [
+      "Termo em inglês para consulta ao banco de dados",
+      "É o pedido de informação feito ao banco",
+      "Pode ser de leitura ou de escrita de dados"
+    ]},
+    { word: "CAMPO", hints: [
+      "Menor unidade de dado dentro de uma tabela",
+      "Corresponde a uma coluna específica",
+      "Armazena um único tipo de informação por vez"
+    ]},
+    { word: "BANCO DE DADOS", hints: [
+      "Conjunto organizado de dados armazenados eletronicamente",
+      "Permite armazenar, consultar e gerenciar informações",
+      "Pode ser relacional ou não relacional (NoSQL)"
+    ]}
+  ];
+
+  // ---------- Configuração ----------
+  const MAX_WRONG = 6;
+  const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const PARTS = ["part-head","part-body","part-arm-left","part-arm-right","part-leg-left","part-leg-right"];
+
+  const $ = id => document.getElementById(id);
+  let current, guessed, wrongCount, gameOver, hintsShown, lastIndex = -1;
+
+  // Remove acentos para comparar letras: "Á" vira "A"
+  function normalize(ch){
+    return ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  }
+
+  // Sorteia uma palavra diferente da anterior
+  function pickWord(){
+    let i;
+    do { i = Math.floor(Math.random() * BANK.length); }
+    while (BANK.length > 1 && i === lastIndex);
+    lastIndex = i;
+    return BANK[i];
+  }
+
+  // ---------- Início de partida ----------
+  function newGame(){
+    current = pickWord();
+    guessed = new Set();
+    wrongCount = 0;
+    gameOver = false;
+    hintsShown = 1;
+
+    hideBanner();
+    PARTS.forEach(id => $(id).style.display = 'none');
+    $('reveal').disabled = false;
+    renderHints();
+    updateChances();
+    renderWord(false);
+    renderKeyboard();
+  }
+
+  // ---------- Renderização ----------
+  function renderHints(){
+    const el = $('hint');
+    el.innerHTML = '';
+    for (let i = 0; i < hintsShown; i++){
+      const p = document.createElement('div');
+      p.textContent = 'Dica ' + (i + 1) + ': ' + current.hints[i];
+      el.appendChild(p);
+    }
+    const btn = $('more-hint');
+    btn.style.display = hintsShown >= current.hints.length ? 'none' : 'inline-block';
+    btn.disabled = gameOver;
+  }
+
+  // Desenha a palavra; com showAll = true mostra todas as letras
+  function renderWord(showAll){
+    const el = $('word-display');
+    el.innerHTML = '';
+    for (const ch of current.word){
+      if (ch === ' '){
+        const gap = document.createElement('span');
+        gap.className = 'space-gap';
+        el.appendChild(gap);
+        continue;
+      }
+      const span = document.createElement('span');
+      span.textContent = (showAll || guessed.has(normalize(ch))) ? ch : '_';
+      el.appendChild(span);
+    }
+  }
+
+  function renderKeyboard(){
+    const kb = $('keyboard');
+    kb.innerHTML = '';
+    for (const ch of LETTERS){
+      const btn = document.createElement('button');
+      btn.className = 'key';
+      btn.textContent = ch;
+      btn.dataset.letter = ch;
+      btn.setAttribute('aria-label', 'Letra ' + ch);
+      btn.addEventListener('click', () => guess(ch));
+      kb.appendChild(btn);
+    }
+  }
+
+  function updateChances(){
+    const remaining = MAX_WRONG - wrongCount;
+    $('chances').textContent = remaining + (remaining === 1 ? ' chance restante' : ' chances restantes');
+  }
+
+  function showBanner(type, text){
+    const b = $('banner');
+    b.className = 'end-banner ' + type;
+    b.textContent = text;
+    b.style.display = 'block';
+  }
+
+  function hideBanner(){
+    $('banner').style.display = 'none';
+  }
+
+  // ---------- Lógica do jogo ----------
+  function guess(ch){
+    if (gameOver || guessed.has(ch)) return;
+    guessed.add(ch);
+
+    const key = document.querySelector('.key[data-letter="' + ch + '"]');
+    const hit = normalize(current.word).includes(ch);
+    key.disabled = true;
+    key.classList.add(hit ? 'correct' : 'wrong');
+
+    if (hit){
+      renderWord(false);
+      checkWin();
+    } else {
+      wrongCount++;
+      $(PARTS[wrongCount - 1]).style.display = 'block';
+      updateChances();
+      if (wrongCount >= MAX_WRONG) endGame('lose');
+    }
+  }
+
+  function checkWin(){
+    const needed = new Set([...normalize(current.word)].filter(c => c !== ' '));
+    for (const l of needed){
+      if (!guessed.has(l)) return;
+    }
+    endGame('win');
+  }
+
+  // result: 'win', 'lose' ou 'reveal'
+  function endGame(result){
+    gameOver = true;
+    document.querySelectorAll('.key').forEach(b => b.disabled = true);
+    $('more-hint').disabled = true;
+    $('reveal').disabled = true;
+
+    if (result === 'win'){
+      showBanner('win', 'Parabéns! Você acertou a palavra.');
+      return;
+    }
+    renderWord(true);
+    if (result === 'lose'){
+      showBanner('lose', 'Você esgotou as chances. A palavra era: ' + current.word);
+    } else {
+      showBanner('reveal', 'Palavra revelada: ' + current.word);
+    }
+  }
+
+  // ---------- Eventos ----------
+  $('reset').addEventListener('click', newGame);
+  $('reveal').addEventListener('click', () => { if (!gameOver) endGame('reveal'); });
+  $('more-hint').addEventListener('click', () => {
+    if (gameOver || hintsShown >= current.hints.length) return;
+    hintsShown++;
+    renderHints();
+  });
+
+  // Teclado físico: letras chutam, Enter inicia nova palavra
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter' && gameOver){ newGame(); return; }
+    const ch = normalize(e.key.toUpperCase());
+    if (ch.length === 1 && LETTERS.includes(ch)) guess(ch);
+  });
+
+  newGame();
+})();
+</script>
+</body>
+</html>
